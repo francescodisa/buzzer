@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BUZZER — Conduttore</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --panel: #111118;
+    --border: #1e1e2e;
+    --accent: #ff3c3c;
+    --accent2: #ffcc00;
+    --green: #00e87a;
+    --text: #e8e8f0;
+    --muted: #555566;
+    --winner-bg: #ff3c3c18;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+  }
+
+  .logo span { color: var(--text); }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--muted);
+    background: var(--bg);
+    padding: 6px 14px;
+    border-radius: 100px;
+    border: 1px solid var(--border);
+  }
+
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.3s;
+  }
+  .dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 1.5s infinite; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 0;
+    height: calc(100vh - 65px);
+  }
+
+  /* LEFT PANEL */
+  .left {
+    border-right: 1px solid var(--border);
+    padding: 32px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    overflow-y: auto;
+    background: var(--panel);
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  /* QR */
+  .qr-wrap {
+    background: #fff;
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 1;
+    width: 100%;
+  }
+
+  #qrcode canvas, #qrcode img { width: 100% !important; height: 100% !important; }
+
+  .qr-url {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    word-break: break-all;
+    line-height: 1.5;
+    margin-top: 8px;
+  }
+
+  /* Controls */
+  .btn {
+    width: 100%;
+    padding: 14px 20px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.2rem;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-reset {
+    background: var(--accent);
+    color: #fff;
+  }
+  .btn-reset:hover { background: #ff5555; transform: translateY(-1px); }
+  .btn-reset:active { transform: translateY(0); }
+
+  .btn-lock {
+    background: var(--border);
+    color: var(--text);
+    border: 1px solid #2a2a3e;
+  }
+  .btn-lock:hover { background: #1e1e2e; }
+  .btn-lock.locked { background: var(--accent2); color: #000; }
+
+  /* Round counter */
+  .round-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .round-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem;
+    line-height: 1;
+    color: var(--accent2);
+  }
+
+  /* Name input */
+  .name-setup {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .name-setup input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    outline: none;
+    transition: border 0.2s;
+  }
+  .name-setup input:focus { border-color: var(--accent); }
+  .name-setup input::placeholder { color: var(--muted); }
+
+  .btn-small {
+    padding: 9px 14px;
+    font-size: 0.9rem;
+    border-radius: 6px;
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+  }
+  .btn-small:hover { background: #ff5555; }
+
+  /* RIGHT PANEL */
+  .right {
+    padding: 32px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    overflow-y: auto;
+  }
+
+  /* Winner display */
+  .winner-card {
+    background: var(--winner-bg);
+    border: 1px solid var(--accent);
+    border-radius: 16px;
+    padding: 32px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    text-align: center;
+    animation: winnerIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  @keyframes winnerIn {
+    from { transform: scale(0.85); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .winner-card.visible { display: flex; }
+
+  .winner-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .winner-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 4rem;
+    line-height: 1;
+    color: #fff;
+  }
+
+  .winner-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--muted);
+  }
+
+  /* Queue */
+  .queue-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .queue-item {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: all 0.2s;
+    animation: slideIn 0.25s ease;
+  }
+
+  @keyframes slideIn {
+    from { transform: translateX(20px); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  .queue-item:first-child {
+    border-color: var(--accent);
+    background: var(--winner-bg);
+  }
+
+  .queue-pos {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    color: var(--muted);
+    width: 32px;
+    text-align: center;
+  }
+
+  .queue-item:first-child .queue-pos { color: var(--accent); }
+
+  .queue-name {
+    font-size: 1rem;
+    font-weight: 600;
+    flex: 1;
+  }
+
+  .queue-ts {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 60px 20px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    text-align: center;
+  }
+
+  .empty-icon {
+    font-size: 3rem;
+    opacity: 0.3;
+  }
+
+  /* Scoreboard */
+  .score-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+
+  .score-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .score-player { font-size: 0.85rem; font-weight: 600; }
+  .score-pts {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    color: var(--accent2);
+    line-height: 1;
+  }
+  .score-pts span { font-size: 0.9rem; color: var(--muted); font-family: 'DM Sans', sans-serif; font-weight: 300; }
+
+  /* Flash overlay */
+  .flash {
+    position: fixed;
+    inset: 0;
+    background: var(--accent);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+    transition: opacity 0.05s;
+  }
+  .flash.go { opacity: 0.15; }
+</style>
+</head>
+<body>
+
+<div class="flash" id="flash"></div>
+
+<header>
+  <div class="logo">BUZZ<span>ER</span></div>
+  <div class="status-pill">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusText">connessione...</span>
+  </div>
+</header>
+
+<main>
+  <div class="left">
+
+    <div>
+      <div class="section-label">QR partecipanti</div>
+      <div class="qr-wrap">
+        <div id="qrcode"></div>
+      </div>
+      <div class="qr-url" id="qrUrl">generazione URL...</div>
+    </div>
+
+    <div class="round-info">
+      <div class="section-label">Round corrente</div>
+      <div class="round-num" id="roundNum">1</div>
+    </div>
+
+    <div>
+      <div class="section-label">Controlla la gara</div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn btn-reset" onclick="resetBuzzer()">🔄 NUOVO ROUND</button>
+        <button class="btn btn-lock" id="lockBtn" onclick="toggleLock()">🔒 BLOCCA BUZZER</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Assegna punto manualmente</div>
+      <div class="name-setup">
+        <input type="text" id="manualName" placeholder="Nome giocatore">
+        <button class="btn-small" onclick="addPoint()">+ PUNTO</button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="right">
+
+    <div class="winner-card" id="winnerCard">
+      <div class="winner-label">🏆 primo buzzer</div>
+      <div class="winner-name" id="winnerName">—</div>
+      <div class="winner-time" id="winnerTime"></div>
+    </div>
+
+    <div>
+      <div class="queue-title">Coda buzzer</div>
+      <div class="queue-list" id="queueList">
+        <div class="empty-state">
+          <div class="empty-icon">⚡</div>
+          <div>In attesa dei partecipanti...<br>Condividi il QR code per iniziare.</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label" style="margin-bottom:14px;">Punteggi</div>
+      <div class="score-grid" id="scoreGrid"></div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, onValue, set, push, remove, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBwoNuts1sG50RlSbE9Oj_ysgRutqzgz9o",
+  authDomain: "buzzer-4b1fc.firebaseapp.com",
+  databaseURL: "https://buzzer-4b1fc-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "buzzer-4b1fc",
+  storageBucket: "buzzer-4b1fc.firebasestorage.app",
+  messagingSenderId: "754646119444",
+  appId: "1:754646119444:web:5c39461ca486bdaf392301"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// Refs
+const buzzerRef = ref(db, 'buzzer');
+const scoreRef = ref(db, 'scores');
+const stateRef = ref(db, 'state');
+
+let locked = false;
+let round = 1;
+
+// Status
+const dot = document.getElementById('statusDot');
+const statusText = document.getElementById('statusText');
+
+function setOnline() {
+  dot.classList.add('live');
+  statusText.textContent = 'connesso';
+}
+
+// Generate buzzer page URL
+function getBuzzerUrl() {
+  const base = window.location.href.replace('host.html', 'buzzer.html');
+  return base;
+}
+
+// QR Code
+function initQR() {
+  const url = getBuzzerUrl();
+  document.getElementById('qrUrl').textContent = url;
+  new QRCode(document.getElementById('qrcode'), {
+    text: url,
+    width: 240,
+    height: 240,
+    colorDark: "#000000",
+    colorLight: "#ffffff",
+    correctLevel: QRCode.CorrectLevel.M
+  });
+}
+
+// Listen to buzzer entries
+onValue(buzzerRef, (snap) => {
+  setOnline();
+  const data = snap.val();
+  const list = document.getElementById('queueList');
+  const winnerCard = document.getElementById('winnerCard');
+
+  if (!data) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">⚡</div><div>In attesa dei partecipanti...<br>Condividi il QR code per iniziare.</div></div>`;
+    winnerCard.classList.remove('visible');
+    return;
+  }
+
+  // Sort by timestamp
+  const entries = Object.entries(data).map(([k, v]) => ({ key: k, ...v }));
+  entries.sort((a, b) => a.timestamp - b.timestamp);
+
+  // Winner
+  const winner = entries[0];
+  document.getElementById('winnerName').textContent = winner.name;
+  document.getElementById('winnerTime').textContent = new Date(winner.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+  winnerCard.classList.add('visible');
+
+  // Flash
+  const flash = document.getElementById('flash');
+  flash.classList.add('go');
+  setTimeout(() => flash.classList.remove('go'), 120);
+
+  // Queue
+  list.innerHTML = entries.map((e, i) => {
+    const t = new Date(e.timestamp).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 });
+    return `<div class="queue-item">
+      <div class="queue-pos">${i + 1}</div>
+      <div class="queue-name">${escapeHtml(e.name)}</div>
+      <div class="queue-ts">${t}</div>
+    </div>`;
+  }).join('');
+});
+
+// Listen to scores
+onValue(scoreRef, (snap) => {
+  const data = snap.val() || {};
+  const grid = document.getElementById('scoreGrid');
+  const sorted = Object.entries(data).sort((a, b) => b[1] - a[1]);
+  if (sorted.length === 0) { grid.innerHTML = ''; return; }
+  grid.innerHTML = sorted.map(([name, pts]) => `
+    <div class="score-card">
+      <div class="score-player">${escapeHtml(name)}</div>
+      <div class="score-pts">${pts} <span>pt</span></div>
+    </div>`).join('');
+});
+
+// Listen to state
+onValue(stateRef, (snap) => {
+  const data = snap.val() || {};
+  locked = data.locked || false;
+  round = data.round || 1;
+  document.getElementById('roundNum').textContent = round;
+  const lockBtn = document.getElementById('lockBtn');
+  lockBtn.textContent = locked ? '🔓 SBLOCCA BUZZER' : '🔒 BLOCCA BUZZER';
+  lockBtn.classList.toggle('locked', locked);
+});
+
+// Reset
+window.resetBuzzer = async function() {
+  const newRound = round + 1;
+  await set(stateRef, { locked: false, round: newRound });
+  await remove(buzzerRef);
+};
+
+// Toggle lock
+window.toggleLock = async function() {
+  await set(stateRef, { locked: !locked, round });
+};
+
+// Add point manually
+window.addPoint = async function() {
+  const name = document.getElementById('manualName').value.trim();
+  if (!name) return;
+  const snap = await get(ref(db, 'scores/' + name));
+  const current = snap.val() || 0;
+  await set(ref(db, 'scores/' + name), current + 1);
+  document.getElementById('manualName').value = '';
+};
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Init
+initQR();
+set(stateRef, { locked: false, round: 1 });
+setOnline();
+</script>
+</body>
+</html>

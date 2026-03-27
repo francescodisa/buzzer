@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>BUZZER</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --accent: #ff3c3c;
+    --accent2: #ffcc00;
+    --green: #00e87a;
+    --text: #e8e8f0;
+    --muted: #555566;
+    --panel: #111118;
+    --border: #1e1e2e;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+
+  /* ---- SCREENS ---- */
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding: 32px 24px;
+    transition: opacity 0.3s, transform 0.3s;
+  }
+
+  .screen.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.96);
+  }
+
+  /* ---- REGISTER SCREEN ---- */
+  #screenRegister {
+    background: var(--bg);
+  }
+
+  .app-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.5rem;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    text-align: center;
+    line-height: 1;
+  }
+
+  .app-subtitle {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .name-field {
+    width: 100%;
+    max-width: 320px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1.1rem;
+    outline: none;
+    text-align: center;
+    transition: border 0.2s;
+    -webkit-appearance: none;
+  }
+  .name-field:focus { border-color: var(--accent); }
+  .name-field::placeholder { color: var(--muted); }
+
+  .btn-enter {
+    width: 100%;
+    max-width: 320px;
+    padding: 18px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem;
+    letter-spacing: 0.12em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-enter:active { transform: scale(0.97); background: #e02020; }
+
+  /* ---- BUZZER SCREEN ---- */
+  #screenBuzzer {
+    background: var(--bg);
+  }
+
+  .player-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  .player-tag strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  /* The big buzzer button */
+  .buzzer-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .buzzer-ring {
+    position: absolute;
+    width: 280px;
+    height: 280px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    opacity: 0.2;
+    animation: ringPulse 2s ease-in-out infinite;
+  }
+  .buzzer-ring:nth-child(2) { width: 310px; height: 310px; animation-delay: 0.5s; opacity: 0.1; }
+
+  @keyframes ringPulse {
+    0%, 100% { transform: scale(1); opacity: 0.2; }
+    50% { transform: scale(1.04); opacity: 0.05; }
+  }
+
+  #buzzerBtn {
+    width: 240px;
+    height: 240px;
+    border-radius: 50%;
+    border: none;
+    background: radial-gradient(circle at 35% 35%, #ff5555, #cc0000);
+    box-shadow:
+      0 0 0 6px #2a0a0a,
+      0 0 0 8px #ff3c3c44,
+      0 12px 40px #ff3c3c66,
+      inset 0 4px 12px rgba(255,255,255,0.15),
+      inset 0 -4px 12px rgba(0,0,0,0.4);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: transform 0.08s, box-shadow 0.08s;
+    position: relative;
+    z-index: 2;
+  }
+
+  #buzzerBtn:active:not(:disabled) {
+    transform: scale(0.94);
+    box-shadow:
+      0 0 0 6px #2a0a0a,
+      0 0 0 8px #ff3c3c88,
+      0 4px 20px #ff3c3c99,
+      inset 0 4px 12px rgba(0,0,0,0.4),
+      inset 0 -4px 12px rgba(255,255,255,0.05);
+  }
+
+  #buzzerBtn:disabled {
+    background: radial-gradient(circle at 35% 35%, #333, #222);
+    box-shadow: 0 0 0 6px #1a1a1a, 0 4px 20px rgba(0,0,0,0.5);
+    cursor: not-allowed;
+  }
+
+  .buzzer-inner {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.2rem;
+    letter-spacing: 0.1em;
+    color: rgba(255,255,255,0.9);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    user-select: none;
+    pointer-events: none;
+  }
+
+  /* Status messages */
+  .status-msg {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-align: center;
+    min-height: 1.2em;
+    transition: color 0.3s;
+  }
+
+  /* ---- RESULT SCREENS ---- */
+  #screenWin, #screenLose {
+    text-align: center;
+  }
+
+  #screenWin { background: #001a0d; }
+  #screenLose { background: #0f0008; }
+
+  .result-icon { font-size: 5rem; }
+
+  .result-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.5rem;
+    letter-spacing: 0.1em;
+    line-height: 1;
+  }
+
+  #screenWin .result-title { color: var(--green); }
+  #screenLose .result-title { color: var(--muted); }
+
+  .result-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+    letter-spacing: 0.12em;
+  }
+
+  /* Locked overlay */
+  #lockedBanner {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: var(--accent2);
+    color: #000;
+    text-align: center;
+    padding: 10px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem;
+    letter-spacing: 0.15em;
+    transform: translateY(-100%);
+    transition: transform 0.3s;
+    z-index: 999;
+  }
+  #lockedBanner.show { transform: translateY(0); }
+
+  /* Position badge */
+  .pos-badge {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 6px 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .pos-badge strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<div id="lockedBanner">⚠ BUZZER BLOCCATO DAL CONDUTTORE</div>
+
+<!-- SCREEN 1: Register -->
+<div class="screen" id="screenRegister">
+  <div>
+    <div class="app-title">BUZZER</div>
+    <div class="app-subtitle">chi è più veloce?</div>
+  </div>
+  <input class="name-field" id="nameInput" type="text" placeholder="Il tuo nome" maxlength="24" autocomplete="off" autocorrect="off" spellcheck="false">
+  <button class="btn-enter" onclick="enterGame()">ENTRA</button>
+</div>
+
+<!-- SCREEN 2: Buzzer -->
+<div class="screen hidden" id="screenBuzzer">
+  <div class="player-tag">Giochi come <strong id="playerNameDisplay">—</strong></div>
+
+  <div class="buzzer-wrap">
+    <div class="buzzer-ring"></div>
+    <div class="buzzer-ring"></div>
+    <button id="buzzerBtn" onclick="pressBuzzer()">
+      <div class="buzzer-inner">BUZZ!</div>
+    </button>
+  </div>
+
+  <div class="status-msg" id="statusMsg">Premi quando sei pronto a rispondere</div>
+  <div class="pos-badge" id="posBadge" style="display:none">Posizione: <strong id="posNum">—</strong></div>
+</div>
+
+<!-- SCREEN 3: Win -->
+<div class="screen hidden" id="screenWin">
+  <div class="result-icon">🏆</div>
+  <div class="result-title">PRIMO!</div>
+  <div class="result-sub">Sei il più veloce di questo round</div>
+</div>
+
+<!-- SCREEN 4: Lose -->
+<div class="screen hidden" id="screenLose">
+  <div class="result-icon">⚡</div>
+  <div class="result-title" id="loseTitle">TROPPO TARDI</div>
+  <div class="result-sub" id="loseSub">Ha risposto prima di te</div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, push, onValue, set, get, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBwoNuts1sG50RlSbE9Oj_ysgRutqzgz9o",
+  authDomain: "buzzer-4b1fc.firebaseapp.com",
+  databaseURL: "https://buzzer-4b1fc-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "buzzer-4b1fc",
+  storageBucket: "buzzer-4b1fc.firebasestorage.app",
+  messagingSenderId: "754646119444",
+  appId: "1:754646119444:web:5c39461ca486bdaf392301"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const buzzerRef = ref(db, 'buzzer');
+const stateRef = ref(db, 'state');
+
+let playerName = '';
+let hasBuzzed = false;
+let isLocked = false;
+let myKey = null;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+window.enterGame = function() {
+  const input = document.getElementById('nameInput');
+  const name = input.value.trim();
+  if (!name) { input.focus(); return; }
+  playerName = name;
+  document.getElementById('playerNameDisplay').textContent = name;
+  showScreen('screenBuzzer');
+  listenToGame();
+};
+
+document.getElementById('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') window.enterGame();
+});
+
+function listenToGame() {
+  // Listen to state (lock/unlock, new round)
+  onValue(stateRef, (snap) => {
+    const data = snap.val() || {};
+    isLocked = data.locked || false;
+    const btn = document.getElementById('buzzerBtn');
+    const banner = document.getElementById('lockedBanner');
+
+    if (isLocked) {
+      btn.disabled = true;
+      banner.classList.add('show');
+    } else {
+      banner.classList.remove('show');
+    }
+  });
+
+  // Listen to buzzer queue — detect new round (reset) and position
+  onValue(buzzerRef, (snap) => {
+    const data = snap.val();
+    const btn = document.getElementById('buzzerBtn');
+    const statusMsg = document.getElementById('statusMsg');
+    const posBadge = document.getElementById('posBadge');
+
+    // New round: data cleared
+    if (!data) {
+      hasBuzzed = false;
+      myKey = null;
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      statusMsg.textContent = 'Premi quando sei pronto a rispondere';
+      statusMsg.style.color = 'var(--muted)';
+      posBadge.style.display = 'none';
+      showScreen('screenBuzzer');
+      return;
+    }
+
+    if (!hasBuzzed) return;
+
+    // Find my position
+    const entries = Object.entries(data).map(([k, v]) => ({ key: k, ...v }));
+    entries.sort((a, b) => a.timestamp - b.timestamp);
+    const pos = entries.findIndex(e => e.key === myKey) + 1;
+
+    if (pos === 1) {
+      showScreen('screenWin');
+    } else if (pos > 1) {
+      document.getElementById('loseTitle').textContent = `#${pos} — TROPPO TARDI`;
+      const winner = entries[0];
+      document.getElementById('loseSub').textContent = `${winner.name} ha risposto prima di te`;
+      showScreen('screenLose');
+    }
+  });
+}
+
+window.pressBuzzer = async function() {
+  if (hasBuzzed || isLocked) return;
+  hasBuzzed = true;
+
+  const btn = document.getElementById('buzzerBtn');
+  const statusMsg = document.getElementById('statusMsg');
+
+  btn.disabled = true;
+  btn.style.opacity = '0.6';
+  statusMsg.textContent = 'Inviato! In attesa...';
+  statusMsg.style.color = 'var(--accent2)';
+
+  // Vibrate if supported
+  if (navigator.vibrate) navigator.vibrate(80);
+
+  try {
+    const entry = await push(buzzerRef, {
+      name: playerName,
+      timestamp: Date.now()
+    });
+    myKey = entry.key;
+  } catch (e) {
+    hasBuzzed = false;
+    btn.disabled = false;
+    btn.style.opacity = '1';
+    statusMsg.textContent = 'Errore di rete, riprova';
+    statusMsg.style.color = 'var(--accent)';
+  }
+};
+</script>
+</body>
+</html>
