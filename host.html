@@ -178,6 +178,13 @@
     color: var(--accent2);
   }
 
+  .btn-danger {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-danger:hover { border-color: var(--accent); color: var(--accent); }
+
   /* Name input */
   .name-setup {
     display: flex;
@@ -339,31 +346,7 @@
     opacity: 0.3;
   }
 
-  /* Scoreboard */
-  .score-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 12px;
-  }
 
-  .score-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .score-player { font-size: 0.85rem; font-weight: 600; }
-  .score-pts {
-    font-family: 'Bebas Neue', sans-serif;
-    font-size: 2rem;
-    color: var(--accent2);
-    line-height: 1;
-  }
-  .score-pts span { font-size: 0.9rem; color: var(--muted); font-family: 'DM Sans', sans-serif; font-weight: 300; }
 
   /* Flash overlay */
   .flash {
@@ -401,25 +384,18 @@
       <div class="qr-url" id="qrUrl">generazione URL...</div>
     </div>
 
-    <div class="round-info">
-      <div class="section-label">Round corrente</div>
-      <div class="round-num" id="roundNum">1</div>
-    </div>
-
     <div>
       <div class="section-label">Controlla la gara</div>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <button class="btn btn-reset" onclick="resetBuzzer()">🔄 NUOVO ROUND</button>
         <button class="btn btn-lock" id="lockBtn" onclick="toggleLock()">🔒 BLOCCA BUZZER</button>
+        <button class="btn btn-danger" onclick="resetAll()">🗑 AZZERA TUTTO</button>
       </div>
     </div>
 
     <div>
-      <div class="section-label">Assegna punto manualmente</div>
-      <div class="name-setup">
-        <input type="text" id="manualName" placeholder="Nome giocatore">
-        <button class="btn-small" onclick="addPoint()">+ PUNTO</button>
-      </div>
+      <div class="section-label">Punteggi</div>
+      <button class="btn btn-lock" onclick="resetScores()" style="margin-top:0">🗑 AZZERA PUNTEGGI</button>
     </div>
 
   </div>
@@ -442,18 +418,13 @@
       </div>
     </div>
 
-    <div>
-      <div class="section-label" style="margin-bottom:14px;">Punteggi</div>
-      <div class="score-grid" id="scoreGrid"></div>
-    </div>
-
   </div>
 </main>
 
 <!-- Firebase -->
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-import { getDatabase, ref, onValue, set, push, remove, get } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+import { getDatabase, ref, onValue, set, remove } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyBwoNuts1sG50RlSbE9Oj_ysgRutqzgz9o",
@@ -470,7 +441,6 @@ const db = getDatabase(app);
 
 // Refs
 const buzzerRef = ref(db, 'buzzer');
-const scoreRef = ref(db, 'scores');
 const stateRef = ref(db, 'state');
 
 let locked = false;
@@ -544,34 +514,19 @@ onValue(buzzerRef, (snap) => {
   }).join('');
 });
 
-// Listen to scores
-onValue(scoreRef, (snap) => {
-  const data = snap.val() || {};
-  const grid = document.getElementById('scoreGrid');
-  const sorted = Object.entries(data).sort((a, b) => b[1] - a[1]);
-  if (sorted.length === 0) { grid.innerHTML = ''; return; }
-  grid.innerHTML = sorted.map(([name, pts]) => `
-    <div class="score-card">
-      <div class="score-player">${escapeHtml(name)}</div>
-      <div class="score-pts">${pts} <span>pt</span></div>
-    </div>`).join('');
-});
-
 // Listen to state
 onValue(stateRef, (snap) => {
   const data = snap.val() || {};
   locked = data.locked || false;
   round = data.round || 1;
-  document.getElementById('roundNum').textContent = round;
   const lockBtn = document.getElementById('lockBtn');
   lockBtn.textContent = locked ? '🔓 SBLOCCA BUZZER' : '🔒 BLOCCA BUZZER';
   lockBtn.classList.toggle('locked', locked);
 });
 
-// Reset
+// New round
 window.resetBuzzer = async function() {
-  const newRound = round + 1;
-  await set(stateRef, { locked: false, round: newRound });
+  await set(stateRef, { locked: false, round: round + 1 });
   await remove(buzzerRef);
 };
 
@@ -580,14 +535,11 @@ window.toggleLock = async function() {
   await set(stateRef, { locked: !locked, round });
 };
 
-// Add point manually
-window.addPoint = async function() {
-  const name = document.getElementById('manualName').value.trim();
-  if (!name) return;
-  const snap = await get(ref(db, 'scores/' + name));
-  const current = snap.val() || 0;
-  await set(ref(db, 'scores/' + name), current + 1);
-  document.getElementById('manualName').value = '';
+// Reset everything
+window.resetAll = async function() {
+  if (!confirm('Azzerare tutto? Verranno cancellati tutti i dati.')) return;
+  await remove(buzzerRef);
+  await set(stateRef, { locked: false, round: 1 });
 };
 
 function escapeHtml(s) {
